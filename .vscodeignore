@@ -1,0 +1,12 @@
+src/
+tsconfig.json
+package-lock.json
+.gitignore
+*.vsix
+VSIX_BUILD.md
+INSTALL.md
+convert.js
+node_modules/
+media/icon.svg
+media/squeezr-icon.svg
+resources/
