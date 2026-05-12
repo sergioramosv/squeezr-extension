@@ -452,13 +452,13 @@ export class DashboardPanel {
 
       const byTool = s.by_tool ?? {}
       const toolEntries = Object.entries(byTool)
-        .sort((a:any, b:any) => (b[1].saved_chars || 0) - (a[1].saved_chars || 0))
+        .sort((a, b) => ((b[1].saved_chars || 0) - (a[1].saved_chars || 0)))
         .slice(0, 5)
 
       const toolsHtml = hasTerminal && toolEntries.length > 0 ? \`
         <div class="section-label">terminal — by tool</div>
         <div class="tool-list">
-          \${toolEntries.map(([name, d]:any) => \`
+          \${toolEntries.map(([name, d]) => \`
             <div class="tool-row">
               <span class="tool-name">\${name}</span>
               <div class="tool-right">
