@@ -2,7 +2,7 @@
   "name": "squeezr",
   "displayName": "Squeezr",
   "description": "Real-time AI token compression dashboard. See exactly how many tokens Squeezr saves on every request.",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "author": "Squeezr Contributors",
   "publisher": "squeezr",
   "icon": "media/icon.png",
