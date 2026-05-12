@@ -167,8 +167,14 @@ export class DashboardPanel {
       opacity: 0.25;
     }
 
-    .dot.online { background: #3fb950; opacity: 1; }
+    .dot.online  { background: #3fb950; opacity: 1; }
     .dot.offline { background: var(--vscode-editor-foreground); opacity: 0.25; }
+    .dot.idle    { background: #f0a500; opacity: 0.9; }
+    .credit-badge { display:flex; align-items:baseline; gap:8px; margin: 4px 0 16px; }
+    .credit-val { font-size:20px; font-weight:700; color:#3fb950; }
+    .credit-lbl { font-size:11px; opacity:0.55; }
+    .idle-msg { font-size:11px; opacity:0.5; margin: 8px 0; text-align:center; }
+    .section-label { font-size:10px; text-transform:uppercase; letter-spacing:0.8px; opacity:0.45; margin: 16px 0 8px; }
 
     .uptime {
       font-size: 11px;
@@ -421,22 +427,38 @@ export class DashboardPanel {
     }
 
     function renderStats(s) {
-      const pct = s.savings_pct ?? 0
-      const tokens = s.total_saved_tokens ?? 0
-      const chars = s.total_saved_chars ?? 0
-      const reqs = s.requests ?? 0
-      const comps = s.compressions ?? 0
       const uptime = s.uptime_seconds ?? 0
+
+      // ── Cursor MITM stats (accurate — only Cursor IDE traffic) ────────────────
+      const cur = s.cursor || {}
+      const curReqs     = cur.requests     ?? 0
+      const curComp     = cur.compressed   ?? 0
+      const curSaved    = cur.charsSaved   ?? 0
+      const curOriginal = cur.charsOriginal ?? 0
+      const curTokens   = Math.round(curSaved / 3.5)
+      const curCtxPct   = curOriginal > 0 ? Math.round(curSaved / curOriginal * 100) : 0
+      // Credit saved: Auto pool $1.25/M input tokens
+      const curCredit   = (curTokens / 1_000_000 * 1.25)
+      const curCreditStr = curCredit < 0.01
+        ? (curCredit * 100).toFixed(3) + '¢'
+        : '$' + curCredit.toFixed(3)
+      const mitmActive  = curReqs > 0
+
+      // ── Terminal proxy stats (Claude Code / Codex / Gemini CLI) ──────────────
+      const termTokens = s.total_saved_tokens ?? 0
+      const termReqs   = s.requests ?? 0
+      const termSaved  = s.total_saved_chars ?? 0
+      const hasTerminal = termReqs > 0
+
       const byTool = s.by_tool ?? {}
-
       const toolEntries = Object.entries(byTool)
-        .sort((a, b) => (b[1].saved_chars || 0) - (a[1].saved_chars || 0))
-        .slice(0, 6)
+        .sort((a:any, b:any) => (b[1].saved_chars || 0) - (a[1].saved_chars || 0))
+        .slice(0, 5)
 
-      const toolsHtml = toolEntries.length > 0 ? \`
-        <div class="section-label">by tool</div>
+      const toolsHtml = hasTerminal && toolEntries.length > 0 ? \`
+        <div class="section-label">terminal — by tool</div>
         <div class="tool-list">
-          \${toolEntries.map(([name, d]) => \`
+          \${toolEntries.map(([name, d]:any) => \`
             <div class="tool-row">
               <span class="tool-name">\${name}</span>
               <div class="tool-right">
@@ -448,51 +470,79 @@ export class DashboardPanel {
         </div>
       \` : ''
 
+      const terminalSection = hasTerminal ? \`
+        <div class="section-label">terminal proxy (claude code / codex)</div>
+        <div class="stats-row">
+          <div class="stat">
+            <div class="stat-val">\${fmt(termTokens)}</div>
+            <div class="stat-lbl">tokens saved</div>
+          </div>
+          <div class="stat">
+            <div class="stat-val">\${fmt(termSaved)}</div>
+            <div class="stat-lbl">chars saved</div>
+          </div>
+          <div class="stat">
+            <div class="stat-val">\${termReqs}</div>
+            <div class="stat-lbl">requests</div>
+          </div>
+        </div>
+        \${toolsHtml}
+      \` : ''
+
       content.innerHTML = \`
         <header>
           <div class="brand">
             <div class="brand-logo">\${LOGO}</div>
             <span class="brand-name">squeezr</span>
-            <span class="dot online"></span>
+            <span class="dot \${mitmActive ? 'online' : 'idle'}"></span>
           </div>
           <span class="uptime">\${fmtUptime(uptime)}</span>
         </header>
 
+        <div class="section-label">cursor ide — this session</div>
+
         <div class="hero">
-          <div class="hero-value">\${fmt(tokens)}</div>
-          <div class="hero-label">tokens saved</div>
+          <div class="hero-value">\${fmt(curTokens)}</div>
+          <div class="hero-label">cursor tokens saved</div>
+        </div>
+
+        <div class="credit-badge">
+          <span class="credit-val">\${curCreditStr}</span>
+          <span class="credit-lbl">credit saved (Auto pool, $1.25/M)</span>
         </div>
 
         <div class="bar-wrap">
           <div class="bar-header">
-            <span class="bar-label">efficiency</span>
-            <span class="bar-pct">\${pct}%</span>
+            <span class="bar-label">context reduction</span>
+            <span class="bar-pct">\${curCtxPct}%</span>
           </div>
           <div class="bar">
-            <div class="bar-fill" style="width:\${Math.min(pct,100)}%"></div>
+            <div class="bar-fill" style="width:\${Math.min(curCtxPct,100)}%"></div>
           </div>
         </div>
 
         <div class="stats-row">
           <div class="stat">
-            <div class="stat-val">\${fmt(chars)}</div>
-            <div class="stat-lbl">chars</div>
-          </div>
-          <div class="stat">
-            <div class="stat-val">\${reqs}</div>
+            <div class="stat-val">\${curReqs}</div>
             <div class="stat-lbl">requests</div>
           </div>
           <div class="stat">
-            <div class="stat-val">\${comps}</div>
-            <div class="stat-lbl">compressions</div>
+            <div class="stat-val">\${curComp}</div>
+            <div class="stat-lbl">compressed</div>
+          </div>
+          <div class="stat">
+            <div class="stat-val">\${fmt(curSaved)}</div>
+            <div class="stat-lbl">chars saved</div>
           </div>
         </div>
 
-        \${toolsHtml}
+        \${!mitmActive ? \`<p class="idle-msg">MITM proxy active — waiting for Cursor requests</p>\` : ''}
+
+        \${terminalSection}
 
         <div class="actions">
-          <button class="refresh" onclick="vscode.postMessage({command:'refresh'})">refresh</button>
-          <button class="danger" onclick="vscode.postMessage({command:'stop'})">stop</button>
+          <button class="primary" onclick="vscode.postMessage({command:'refresh'})">refresh</button>
+          <button class="danger" onclick="vscode.postMessage({command:'stop'})">stop squeezr</button>
           <button onclick="vscode.postMessage({command:'openSettings'})">settings</button>
         </div>
       \`
